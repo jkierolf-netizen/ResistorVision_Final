@@ -1,0 +1,161 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1">
+
+    <meta name="theme-color" content="#0f172a">
+
+    <meta name="description"
+          content="AI-powered resistor value identification">
+
+    <title>ResistorVision</title>
+
+    <link rel="stylesheet" href="style.css">
+    <link rel="manifest" href="manifest.json">
+
+    <link rel="icon" href="icons/icon-192.png">
+
+<script defer src="decoder.js"></script>
+    <script defer src="app.js"></script>
+</head>
+
+<body>
+
+<main class="app">
+
+    <header>
+        <h1>ResistorVision</h1>
+        <p>AI-powered resistor scanner</p>
+    </header>
+
+    <div id="modelStatus" class="status">
+        Loading model...
+    </div>
+
+    <section class="scanner">
+
+        <video id="video"
+               autoplay
+               muted
+               playsinline>
+        </video>
+
+        <canvas id="preview"></canvas>
+
+        <div id="placeholder" class="placeholder">
+            <span>Resistor Scanner</span>
+            <p>Start the camera or upload an image.</p>
+        </div>
+
+    </section>
+
+    <div class="telemetry" aria-live="off"><span id="cameraFps">Preview: -- FPS</span><span id="inferenceFps">AI: -- scans/s</span></div>
+    <p id="cameraInfo" class="scan-status">Camera target: 60 FPS (device dependent)</p>
+    <p id="scanStatus" class="scan-status">
+        Waiting for input
+    </p>
+
+    <section class="result">
+
+        <p class="label">Detected resistance</p>
+
+        <h2 id="resistance">--</h2>
+
+        <p id="tolerance">Tolerance: --</p>
+
+        <hr>
+
+        <p class="label">Color bands</p>
+
+        <div id="bands" class="bands">
+            <span>No bands detected</span>
+        </div>
+
+        <hr>
+
+        <div class="detail">
+            <span>Band count</span>
+            <strong id="bandCount">--</strong>
+        </div>
+
+        <div class="detail">
+            <span>Reading direction</span>
+            <strong id="direction">--</strong>
+        </div>
+
+        <div class="detail">
+            <span>Band confidence</span>
+            <strong id="confidence">--</strong>
+        </div>
+
+        <div class="detail">
+            <span>Processing time</span>
+            <strong id="latency">--</strong>
+        </div>
+
+    </section>
+
+    <section class="controls">
+        <label for="bandMode">Recognition mode</label>
+        <select id="bandMode" disabled>
+            <option value="standard">Automatic 4 / 5 bands (reference)</option>
+            <option value="experimental">Automatic 3 / 4 / 5 bands (experimental)</option>
+        </select>
+        <small id="modeNote">Three-band mode is not physically validated; missed bands may mimic a three-band resistor.</small>
+
+        <button id="startBtn" disabled>
+            Start Scanner
+        </button>
+
+        <button id="stopBtn" class="secondary" disabled>
+            Stop Scanner
+        </button>
+
+        <label class="upload-button" for="imageInput">
+            Upload Resistor Image
+        </label>
+
+        <input
+            type="file"
+            id="imageInput"
+            accept="image/*"
+            hidden
+            disabled
+        >
+
+    </section>
+
+    <section class="instructions">
+
+        <h3>Scanning tips</h3>
+
+        <ul>
+            <li>Scan one resistor at a time.</li>
+            <li>Keep all color bands visible.</li>
+            <li>Use good lighting without reflections.</li>
+            <li>Hold the camera steady.</li>
+        </ul>
+
+    </section>
+
+    <section class="instructions">
+        <h3>Android benchmark</h3>
+        <p>Start the scanner, let it warm up, then record a complete 30-second trial. Keep the app visible.</p>
+        <button id="beginTrial" disabled>Start 30-second trial</button>
+        <button id="exportBenchmarkBtn" class="secondary" disabled>Export completed trial CSV</button>
+        <p id="benchmarkStatus">No completed trial.</p>
+    </section>
+    <footer>
+        YOLOv8n + ONNX Runtime Web
+        <br>
+        Final PIT Project
+    </footer>
+
+</main>
+
+</body>
+</html>
