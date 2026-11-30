@@ -25,12 +25,18 @@ function clearResult() {
     document.getElementById("latency").textContent = "--";
 }
 
+function drawGuide(width,height){
+  if(preview.width!==width)preview.width=width;
+  if(preview.height!==height)preview.height=height;
+  const w=width*config.roi.width_fraction,h=height*config.roi.height_fraction;
+  previewCtx.save();previewCtx.strokeStyle="#2dd4bf";previewCtx.lineWidth=Math.max(2,width/400);previewCtx.setLineDash([12,8]);previewCtx.strokeRect((width-w)/2,(height-h)/2,w,h);previewCtx.restore();
+}
 function drawDetections(width, height, detections, source = null) {
 
     if (preview.width !== width) preview.width = width;
     if (preview.height !== height) preview.height = height;
     if (source) previewCtx.drawImage(source, 0, 0, width, height);
-    else previewCtx.clearRect(0, 0, width, height);
+    else {previewCtx.clearRect(0, 0, width, height);drawGuide(width,height);}
 
     const lineWidth = Math.max(
         2, Math.round(width / 320)
@@ -103,6 +109,7 @@ function displayResult(result, latency) {
 
         const messages = {
 
+            crop_edge: "Move the entire resistor inside the guide.",
             no_resistor:
                 "No resistor detected.",
 
@@ -187,6 +194,7 @@ function buttons(){
   $("exportBenchmarkBtn").disabled=!completedTrial||!!trial;
 }
 function resetVisual(){
+  $("diagnostics").textContent="No inference yet.";
   clearTimeout(overlayTimer); previewCtx.clearRect(0,0,preview.width,preview.height);
   lastUiKey=""; streakKey=""; streak=0; clearResult();
 }
@@ -214,7 +222,7 @@ async function initialize(){
     const response=await fetch("model_config.json",{cache:"no-cache"}); if(!response.ok) throw Error("Model configuration unavailable");
     const bytes=await response.arrayBuffer(); config=JSON.parse(new TextDecoder().decode(bytes));
     configHash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),x=>x.toString(16).padStart(2,"0")).join("");
-    if(config.scanner_release!=="smooth-v2" || !Array.isArray(config.experimental_automatic_recognition_bands)) throw Error("Run revised notebook 07 and redeploy all files.");
+    if(config.scanner_release!=="roi-v3" || !Array.isArray(config.experimental_automatic_recognition_bands)) throw Error("Run revised notebook 07 and redeploy all files.");
     worker=new Worker("./inference-worker.js"); worker.onmessage=onWorker; worker.onerror=e=>fatal(e.message||"Worker failed to start"); worker.onmessageerror=()=>fatal("Worker message error");
     worker.postMessage({type:"init",config});
     $("modelStatus").textContent="Loading and warming up AI worker...";
@@ -266,7 +274,7 @@ function updateStable(result,latency,task){
   return result.status==="success";
 }
 function onWorker({data:m}){
-  if(m.type==="ready"){ready=true;$("modelStatus").textContent="AI worker ready • smooth preview v2";$("modelStatus").className="status ready";buttons();setStatus("Start scanner or upload an image.");return;}
+  if(m.type==="ready"){ready=true;$("modelStatus").textContent="AI worker ready • ROI scanner v3";$("modelStatus").className="status ready";buttons();setStatus("Start scanner or upload an image.");return;}
   if(m.type==="fatal"){fatal(m.message);return;}
   if(!pending||m.id!==pending.id)return;
   const task=pending;pending=null;buttons();
@@ -275,14 +283,15 @@ function onWorker({data:m}){
   if(m.type!=="result")return;
   const now=performance.now(), latency=now-task.start;
   const displayed=updateStable(m.decoded,latency,task);
+  $("diagnostics").textContent=`Selected: ${m.pass} | ${m.pass_count} CNN pass(es) | ${m.decoded.status}\n`+m.pass_details.map(p=>`${p.pass}: ${p.status} • ${p.detections.map(d=>`${d.class} ${Math.round(d.confidence*100)}%`).join("; ")||"none"}`).join("\n");
   if(task.kind==="live"){
     // Transparent boxes only, never a frozen copy of the video. Hide stale overlays.
     clearTimeout(overlayTimer);
-    if(latency<=500){drawDetections(m.width,m.height,m.detections);overlayTimer=setTimeout(()=>previewCtx.clearRect(0,0,preview.width,preview.height),250);}
-    else previewCtx.clearRect(0,0,preview.width,preview.height);
+    if(latency<=1000){drawDetections(m.width,m.height,m.detections);overlayTimer=setTimeout(()=>{previewCtx.clearRect(0,0,preview.width,preview.height);drawGuide(m.width,m.height);},350);}
+    else {previewCtx.clearRect(0,0,preview.width,preview.height);drawGuide(m.width,m.height);}
     recentCompletions.push(now);recentCompletions=recentCompletions.filter(t=>now-t<=3000);
     if(recentCompletions.length>=2){const span=now-recentCompletions[0];if(span>0)$("inferenceFps").textContent=`AI: ${((recentCompletions.length-1)*1000/span).toFixed(1)} scans/s`;}
-    if(trial && task.trialId===trial.id && now<=trial.deadline){trial.rows.push({timestamp:Date.now(),latency_ms:latency,worker_ms:m.worker_ms,status:m.decoded.status,resistance_ohms:m.decoded.resistance_ohms,band_count:m.decoded.band_count,displayed_success:displayed});}
+    if(trial && task.trialId===trial.id && now<=trial.deadline){trial.rows.push({timestamp:Date.now(),latency_ms:latency,worker_ms:m.worker_ms,status:m.decoded.status,resistance_ohms:m.decoded.resistance_ohms,band_count:m.decoded.band_count,displayed_success:displayed,selected_pass:m.pass,cnn_passes:m.pass_count});}
   } else {
     // Uploaded image is already drawn on preview; add boxes without erasing it.
     if(uploadBitmap){drawDetections(m.width,m.height,m.detections,uploadBitmap);uploadBitmap.close();uploadBitmap=null;}
@@ -296,10 +305,13 @@ async function startScanner(){
     const stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:TARGET_FPS,max:TARGET_FPS}}});
     if(version!==generation){stream.getTracks().forEach(t=>t.stop());return;}
     cameraStream=stream;video.srcObject=stream;await video.play();if(version!==generation)return;
-    const settings=stream.getVideoTracks()[0].getSettings();
+    const track=stream.getVideoTracks()[0];
+    try{if(track.getCapabilities?.().focusMode?.includes("continuous"))await track.applyConstraints({advanced:[{focusMode:"continuous"}]});}catch(e){console.warn("Continuous focus unavailable",e);}
+    if(version!==generation)return;
+    const settings=track.getSettings();
     $("cameraInfo").textContent=`Camera: ${settings.width??video.videoWidth} × ${settings.height??video.videoHeight} • reported ${settings.frameRate??"unknown"} FPS (target 60)`;
     stream.getVideoTracks()[0].addEventListener("ended",()=>{if(version===generation)stopScanner();});
-    opening=false;scanning=true;placeholder.style.display="none";resetVisual();resetTelemetry();buttons();setStatus("Scanning...");scheduleFrame(version);
+    opening=false;scanning=true;placeholder.style.display="none";resetVisual();resetTelemetry();drawGuide(video.videoWidth,video.videoHeight);buttons();setStatus("Center the resistor inside the guide.");scheduleFrame(version);
   }catch(e){if(version===generation){stopScanner();setStatus("Camera error: "+e.message);}}
 }
 let uploadBitmap=null;
@@ -335,7 +347,7 @@ function finishTrial(){
 }
 function exportTrial(){
   if(!completedTrial||trial)return;const t=completedTrial;
-  const rows=t.rows.map(r=>({...r,trial_id:t.id,trial_duration_s:30,preview_fps:t.previewRate,preview_duration_s:t.previewDuration,presented_frames:t.presented,camera_reported_fps:t.settings.frameRate??null,camera_width:t.settings.width??null,camera_height:t.settings.height??null,mode:t.mode,release:"smooth-v2",config_sha256:configHash,backend:"wasm-worker-1thread"}));
+  const rows=t.rows.map(r=>({...r,trial_id:t.id,trial_duration_s:30,preview_fps:t.previewRate,preview_duration_s:t.previewDuration,presented_frames:t.presented,camera_reported_fps:t.settings.frameRate??null,camera_width:t.settings.width??null,camera_height:t.settings.height??null,mode:t.mode,release:"roi-v3",config_sha256:configHash,backend:"wasm-worker-1thread"}));
   const header=Object.keys(rows[0]);const csv=[header.join(","),...rows.map(r=>header.map(k=>r[k]??"").join(","))].join("\n");
   const url=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));const a=document.createElement("a");a.href=url;a.download=`trial_${t.id}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }

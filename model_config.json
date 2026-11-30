@@ -63,15 +63,23 @@
         4,
         5
     ],
-    "scanner_release": "smooth-v2",
+    "scanner_release": "roi-v3",
     "camera_target_fps": 60,
     "inference_backend": "wasm-worker-1thread",
     "scanner_source_sha256": {
-        "index.html": "d941402527e6734534ea507bad2b85fa5586ad84cc4aa695346fcfa71fd8922d",
+        "index.html": "218aec222f204580a14697e01a4364aa7368cab5badc0346713d8fff60d01df1",
         "style.css": "01b50a5bbe848ac520a88e7e2e275a3c432aa6b07e9192c5c0af7103fd602cc7",
-        "app.js": "ab7d6670de9ae0d0bdfcef4a3817a2156d6a74737ee4a56cab6cddef2c529374",
+        "app.js": "cdd79de2d4ea9c77983c470a26063b424c237595b1f44d4ded38377fec1bfde5",
         "decoder.js": "13a891a90501d615717afc7e2f81ab763c2abed5323a0f291cc1ea312f90fe96",
-        "inference-worker.js": "ca972057e8e76df780d694ea6e262af3240643be6be09bb4a0556dc762bf24c0",
+        "inference-worker.js": "ea548209bfacf92ecda0797196565ea518cdf6c9a37d47fbead1e86b9a68a271",
         "manifest.json": "3f98029e47f15329e9caf0de616156d68c284ca6a5672f34ac5d16d13f83d28d"
+    },
+    "roi": {
+        "width_fraction": 0.55,
+        "height_fraction": 0.45,
+        "resistor_conf": 0.45,
+        "band_conf": 0.35,
+        "duplicate_iou": 0.3,
+        "max_passes": 3
     }
 }

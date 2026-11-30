@@ -29,7 +29,7 @@
 
     <header>
         <h1>ResistorVision</h1>
-        <p>AI-powered resistor scanner</p>
+        <p>AI-powered resistor scanner · ROI pilot v3</p>
     </header>
 
     <div id="modelStatus" class="status">
@@ -59,6 +59,7 @@
         Waiting for input
     </p>
 
+    <details open><summary>Detection diagnostics</summary><pre id="diagnostics" style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px">No inference yet.</pre></details>
     <section class="result">
 
         <p class="label">Detected resistance</p>
@@ -102,7 +103,7 @@
     <section class="controls">
         <label for="bandMode">Recognition mode</label>
         <select id="bandMode" disabled>
-            <option value="standard">Automatic 4 / 5 bands (reference)</option>
+            <option value="standard">Automatic 4 / 5 bands (ROI pilot)</option>
             <option value="experimental">Automatic 3 / 4 / 5 bands (experimental)</option>
         </select>
         <small id="modeNote">Three-band mode is not physically validated; missed bands may mimic a three-band resistor.</small>
@@ -134,7 +135,7 @@
         <h3>Scanning tips</h3>
 
         <ul>
-            <li>Scan one resistor at a time.</li>
+            <li>Scan one resistor at a time. Center the entire resistor body within the dashed guide.</li>
             <li>Keep all color bands visible.</li>
             <li>Use good lighting without reflections.</li>
             <li>Hold the camera steady.</li>
